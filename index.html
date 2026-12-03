@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DayGrid — Visual Time Blocking</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <span class="brand-name">DayGrid</span>
+        </div>
+
+        <div class="date-controls">
+          <button class="icon-btn" id="prev-week-btn" title="Previous days" aria-label="Previous days">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+
+          <div class="date-strip" id="date-strip" role="tablist" aria-label="Select date"></div>
+
+          <button class="icon-btn" id="next-week-btn" title="Next days" aria-label="Next days">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
+
+          <button class="pill-btn" id="open-calendar-btn" title="Open date picker">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+            <span id="calendar-btn-label">Dec 2026</span>
+          </button>
+
+          <button class="pill-btn" id="today-btn">Today</button>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <button class="now-pill" id="jump-now-btn" title="Jump to current hour">
+          <span class="now-dot"></span>
+          <span id="live-clock" class="tabular">--:--</span>
+        </button>
+        <button class="pill-btn" id="toggle-24h-btn" title="Switch 12h / 24h clock">12h</button>
+        <button class="pill-btn" id="export-btn" title="Export schedule JSON">Export</button>
+        <label class="pill-btn file-label" title="Import schedule JSON">
+          Import
+          <input type="file" id="import-input" accept="application/json" hidden />
+        </label>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="timeline-pane">
+        <div class="timeline-header">
+          <div>
+            <h1 class="day-heading" id="day-heading">Thursday, Dec 3, 2026</h1>
+            <div class="day-stats" id="day-stats"></div>
+          </div>
+          <div class="timeline-actions">
+            <button class="pill-btn" id="toggle-early-btn">Show 12–5 AM</button>
+            <button class="pill-btn danger-subtle" id="clear-day-btn">Clear Day</button>
+          </div>
+        </div>
+
+        <div class="hours-grid" id="hours-container"></div>
+      </section>
+
+      <aside class="sidebar">
+        <section class="panel active-hour-panel" id="active-hour-panel">
+          <div class="panel-header">
+            <div>
+              <div class="panel-eyebrow" id="sidebar-hour-eyebrow">Current Time</div>
+              <h2 class="panel-title-lg" id="sidebar-hour-title">4:00 PM</h2>
+            </div>
+            <button type="button" class="primary-btn compact-primary" id="sidebar-add-hour-btn">+ Assign</button>
+          </div>
+          <div class="card-list" id="sidebar-hour-tasks"></div>
+          <div class="up-next-wrap" id="up-next-wrap"></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">Quick Add Task</h2>
+          </div>
+          <form id="quick-add-form" class="quick-add-form">
+            <input
+              type="text"
+              id="quick-task-title"
+              class="text-input"
+              placeholder="e.g. Study bio chapters..."
+              autocomplete="off"
+              required
+            />
+            <div class="quick-add-row">
+              <select id="quick-task-duration" class="select-input" aria-label="Duration">
+                <option value="10">10m</option>
+                <option value="15">15m</option>
+                <option value="20">20m</option>
+                <option value="30" selected>30m</option>
+                <option value="45">45m</option>
+                <option value="60">1h</option>
+                <option value="90">1h 30m</option>
+                <option value="120">2h</option>
+              </select>
+              <select id="quick-task-category" class="select-input" aria-label="Category"></select>
+              <button type="submit" class="primary-btn">Add</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">Unscheduled Tasks</h2>
+            <span class="count-badge" id="unscheduled-count">0</span>
+          </div>
+          <p class="panel-hint">Drag onto any hour tab or click Assign.</p>
+          <div class="card-list" id="unscheduled-list"></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">Daily Defaults</h2>
+            <div class="panel-actions">
+              <button class="text-btn" id="apply-all-defaults-btn" title="Add missing defaults to this date">Apply all</button>
+              <button class="pill-btn compact" id="new-default-btn">+ New</button>
+            </div>
+          </div>
+          <p class="panel-hint">Recurring routines with preset times.</p>
+          <div class="card-list" id="defaults-list"></div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Calendar Date Picker Popup -->
+  <div class="modal-backdrop hidden" id="calendar-backdrop">
+    <div class="popup-card calendar-popup" role="dialog" aria-modal="true" aria-label="Pick a date">
+      <div class="popup-header">
+        <button class="icon-btn" id="cal-prev-month" aria-label="Previous month">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>
+        </button>
+        <span class="popup-title" id="cal-month-title">December 2026</span>
+        <button class="icon-btn" id="cal-next-month" aria-label="Next month">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
+        </button>
+      </div>
+      <div class="cal-weekdays">
+        <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+      </div>
+      <div class="cal-grid" id="cal-grid"></div>
+    </div>
+  </div>
+
+  <!-- Slot Assignment / Edit / Default Popup -->
+  <div class="modal-backdrop hidden" id="slot-backdrop">
+    <div class="popup-card slot-popup" role="dialog" aria-modal="true" aria-labelledby="slot-popup-title">
+      <div class="popup-header">
+        <div>
+          <div class="popup-eyebrow" id="slot-popup-date">Thu, Dec 3, 2026</div>
+          <h3 class="popup-title" id="slot-popup-title">Assign to 4:00 PM</h3>
+        </div>
+        <div class="popup-header-right">
+          <div class="hour-steppers" id="popup-hour-steppers">
+            <button type="button" class="icon-btn" id="popup-prev-hour" title="Previous hour">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>
+            </button>
+            <button type="button" class="icon-btn" id="popup-next-hour" title="Next hour">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+          </div>
+          <button type="button" class="icon-btn" id="close-slot-popup" aria-label="Close popup">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="segmented-tabs" id="popup-source-tabs">
+        <button type="button" class="seg-tab active" data-tab="new">New Task</button>
+        <button type="button" class="seg-tab" data-tab="unscheduled">From Tasks</button>
+        <button type="button" class="seg-tab" data-tab="defaults">Daily Defaults</button>
+      </div>
+
+      <div id="popup-picker-panel" class="popup-picker-panel hidden"></div>
+
+      <form id="slot-form" class="slot-form">
+        <div class="field-group">
+          <label class="field-label" for="slot-title-input">Task / Activity</label>
+          <input
+            type="text"
+            id="slot-title-input"
+            class="text-input lg"
+            placeholder="What are you doing in this slot?"
+            autocomplete="off"
+            required
+          />
+        </div>
+
+        <div class="field-group" id="popup-hour-select-row">
+          <label class="field-label" for="slot-hour-select">Hour</label>
+          <select id="slot-hour-select" class="select-input"></select>
+        </div>
+
+        <div class="field-group">
+          <div class="field-label-row">
+            <span class="field-label">Start Minute (within the hour)</span>
+            <button type="button" class="text-btn" id="pick-free-minute-btn">Next free minute</button>
+          </div>
+          <div class="minute-submenu" id="minute-submenu"></div>
+        </div>
+
+        <div class="field-group">
+          <div class="field-label-row">
+            <span class="field-label">Duration</span>
+            <div class="custom-duration-wrap">
+              <input type="number" id="custom-duration-input" class="mini-num-input" min="5" max="720" step="5" value="30" />
+              <span class="unit-label">min</span>
+            </div>
+          </div>
+          <div class="duration-chips" id="duration-chips"></div>
+        </div>
+
+        <div class="field-group">
+          <span class="field-label">Category</span>
+          <div class="category-chips" id="category-chips"></div>
+        </div>
+
+        <div class="slot-preview-bar">
+          <div>
+            <span class="preview-label">Slot:</span>
+            <strong class="tabular" id="slot-time-preview">4:00–4:30 PM (30m)</strong>
+          </div>
+          <span class="conflict-badge hidden" id="slot-conflict-badge">Overlaps existing block</span>
+        </div>
+
+        <label class="checkbox-row" id="save-default-row">
+          <input type="checkbox" id="save-as-default-check" />
+          <span>Also save as a recurring Daily Default</span>
+        </label>
+
+        <label class="checkbox-row hidden" id="auto-apply-row">
+          <input type="checkbox" id="default-auto-apply-check" checked />
+          <span>Auto-add to every new date</span>
+        </label>
+
+        <div class="popup-footer">
+          <div class="popup-footer-left" id="edit-extra-actions"></div>
+          <div class="popup-footer-right">
+            <button type="button" class="pill-btn" id="cancel-slot-btn">Cancel</button>
+            <button type="submit" class="primary-btn" id="save-slot-btn">Assign Slot</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="js/time.js" defer></script>
+  <script src="js/store.js" defer></script>
+  <script src="js/app.js" defer></script>
+</body>
+</html>
